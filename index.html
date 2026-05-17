@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netlify HTML Deployer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #2a2a3d;
+    --accent: #00e5a0;
+    --accent2: #7b5ea7;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --danger: #ff4d6d;
+    --warn: #ffd166;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 80% 10%, rgba(0,229,160,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 20% 80%, rgba(123,94,167,0.07) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 760px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    margin-bottom: 40px;
+    text-align: left;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.3);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 100px;
+    margin-bottom: 16px;
+    letter-spacing: 0.05em;
+  }
+
+  .badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 10px;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .card-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .required {
+    color: var(--danger);
+    font-size: 10px;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  textarea {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    padding: 12px 14px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  input[type="text"]:focus,
+  input[type="password"]:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.04);
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 260px;
+    line-height: 1.6;
+  }
+
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .hint a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .toggle input { display: none; }
+
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 100px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .toggle input:checked + .toggle-track {
+    background: var(--accent);
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    pointer-events: none;
+  }
+
+  .toggle input:checked ~ .toggle-thumb {
+    transform: translateX(18px);
+  }
+
+  .file-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 28px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(255,255,255,0.02);
+    position: relative;
+  }
+
+  .file-zone:hover, .file-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.04);
+  }
+
+  .file-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .file-icon {
+    font-size: 32px;
+    margin-bottom: 10px;
+  }
+
+  .file-zone p {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .file-zone strong {
+    color: var(--accent);
+    display: block;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+
+  .file-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 10px;
+    display: none;
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+    gap: 2px;
+  }
+
+  .tab {
+    padding: 10px 18px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    border-radius: 6px 6px 0 0;
+    user-select: none;
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: rgba(0,229,160,0.05);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 28px;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    letter-spacing: 0.01em;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0a0f;
+    width: 100%;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: #00ffb3;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(0,229,160,0.3);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-sm {
+    padding: 7px 14px;
+    font-size: 12px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-sm:hover { background: rgba(255,255,255,0.1); }
+
+  .loading-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(0,0,0,0.2);
+    border-top-color: #0a0a0f;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #log {
+    background: #080810;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    min-height: 120px;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .log-line { display: block; }
+  .log-info { color: var(--muted); }
+  .log-ok { color: var(--accent); }
+  .log-err { color: var(--danger); }
+  .log-warn { color: var(--warn); }
+  .log-link { color: #5bc8f5; }
+  .log-bold { font-weight: 700; }
+
+  .result-box {
+    display: none;
+    background: rgba(0,229,160,0.06);
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 16px;
+    text-align: center;
+  }
+
+  .result-box .deploy-url {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    word-break: break-all;
+    margin: 10px 0;
+  }
+
+  .result-box h3 {
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+
+  .copy-url {
+    background: rgba(0,229,160,0.15);
+    border: 1px solid rgba(0,229,160,0.4);
+    color: var(--accent);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+
+  .copy-url:hover { background: rgba(0,229,160,0.25); }
+
+  .error-box {
+    display: none;
+    background: rgba(255,77,109,0.08);
+    border: 1px solid rgba(255,77,109,0.3);
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--danger);
+    word-break: break-all;
+  }
+
+  .step-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+
+  .step.active { color: var(--accent); }
+  .step.done { color: var(--muted); }
+
+  .step-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  .step.done .step-num { background: var(--muted); color: var(--bg); border-color: var(--muted); }
+  .step.active .step-num { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  .sep { color: var(--border); font-size: 12px; }
+
+  .info-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .info-pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 4px 12px;
+    color: var(--muted);
+  }
+
+  .info-pill span { color: var(--text); }
+
+  @media (max-width: 600px) {
+    .card { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="container">
+
+  <header>
+    <div class="badge">Deploy Tool v1.0</div>
+    <h1>Netlify <span>HTML</span> Deployer</h1>
+    <p class="subtitle">// Deploy HTML langsung ke Netlify via API</p>
+  </header>
+
+  <!-- Step 1: API Key -->
+  <div class="card">
+    <div class="card-label">01 — Autentikasi</div>
+    <div class="field-group">
+      <div class="field">
+        <label>Netlify Personal Access Token <span class="required">*</span></label>
+        <input type="password" id="apiKey" placeholder="nfp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+        <span class="hint">Dapatkan token di <a href="https://app.netlify.com/user/applications" target="_blank">app.netlify.com → User Settings → Applications</a></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Site -->
+  <div class="card">
+    <div class="card-label">02 — Konfigurasi Site</div>
+    <div class="field-group">
+      <div class="field">
+        <label>Nama Site <span class="required">*</span></label>
+        <input type="text" id="siteName" placeholder="my-awesome-site" oninput="sanitizeSiteName(this)">
+        <span class="hint">Hanya huruf kecil, angka, dan strip. Subdomain: <code style="color:var(--accent)">nama-site.netlify.app</code></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: HTML -->
+  <div class="card">
+    <div class="card-label">03 — Konten HTML</div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('editor')">✏️ Editor Langsung</div>
+      <div class="tab" onclick="switchTab('upload')">📁 Upload File</div>
+    </div>
+
+    <div id="tab-editor" class="tab-panel active">
+      <div class="field">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <label style="margin:0">Kode HTML</label>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm" onclick="insertTemplate('basic')">Basic</button>
+            <button class="btn btn-sm" onclick="insertTemplate('landing')">Landing</button>
+            <button class="btn btn-sm" onclick="clearEditor()">Clear</button>
+          </div>
+        </div>
+        <textarea id="htmlCode" spellcheck="false" placeholder="<!DOCTYPE html>&#10;<html>&#10;  <head>&#10;    <title>My Site</title>&#10;  </head>&#10;  <body>&#10;    <h1>Hello, Netlify!</h1>&#10;  </body>&#10;</html>"></textarea>
+      </div>
+    </div>
+
+    <div id="tab-upload" class="tab-panel">
+      <div class="file-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept=".html,.htm" onchange="handleFileUpload(event)">
+        <div class="file-icon">📄</div>
+        <strong>Klik atau drop file HTML di sini</strong>
+        <p>Mendukung .html dan .htm</p>
+        <div class="file-name" id="fileName"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deploy Button -->
+  <div class="card">
+    <div class="card-label">04 — Deploy</div>
+    <button class="btn btn-primary" id="deployBtn" onclick="startDeploy()">
+      <div class="loading-spinner" id="spinner"></div>
+      <span id="btnText">🚀 Deploy ke Netlify</span>
+    </button>
+
+    <div id="resultBox" class="result-box">
+      <div style="font-size:32px;margin-bottom:8px">🎉</div>
+      <h3>Deploy Berhasil!</h3>
+      <div class="deploy-url" id="deployUrl"></div>
+      <button class="copy-url" onclick="copyUrl()">📋 Copy URL</button>
+      <div class="info-row" style="justify-content:center;margin-top:12px" id="deployInfo"></div>
+    </div>
+
+    <div id="errorBox" class="error-box"></div>
+  </div>
+
+  <!-- Log -->
+  <div class="card">
+    <div class="card-label" style="margin-bottom:12px">
+      Log Output
+      <button class="btn btn-sm" style="margin-left:auto;font-size:10px" onclick="clearLog()">Clear Log</button>
+    </div>
+    <div id="log"><span class="log-info">// Siap untuk deploy. Isi form di atas dan klik Deploy.</span></div>
+  </div>
+
+</div>
+
+<script>
+let activeTab = 'editor';
+let uploadedHtml = null;
+
+// ─── Tab Switcher ───────────────────────────────────────────────
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', (i === 0 ? 'editor' : 'upload') === name);
+  });
+  document.getElementById('tab-editor').classList.toggle('active', name === 'editor');
+  document.getElementById('tab-upload').classList.toggle('active', name === 'upload');
+}
+
+// ─── Sanitize site name ─────────────────────────────────────────
+function sanitizeSiteName(el) {
+  el.value = el.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+// ─── File Upload ────────────────────────────────────────────────
+function handleFileUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    uploadedHtml = ev.target.result;
+    document.getElementById('fileName').style.display = 'block';
+    document.getElementById('fileName').textContent = '✓ ' + file.name + ' (' + (file.size/1024).toFixed(1) + ' KB)';
+    log('ok', '✓ File dimuat: ' + file.name);
+  };
+  reader.readAsText(file);
+}
+
+// Drag & Drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    document.getElementById('fileInput').files = e.dataTransfer.files;
+    handleFileUpload({ target: { files: [file] } });
+  }
+});
+
+// ─── Templates ──────────────────────────────────────────────────
+function insertTemplate(type) {
+  const templates = {
+    basic: `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Site</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 60px 20px; background: #f0f4ff; }
+    h1 { color: #3b4eff; font-size: 3rem; }
+    p { color: #555; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Hello, World! 🌍</h1>
+  <p>Deployed via Netlify API. Selamat datang!</p>
+</body>
+</html>`,
+    landing: `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Landing Page</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: #fff; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .hero { text-align: center; padding: 40px 20px; }
+    h1 { font-size: clamp(2rem, 6vw, 4rem); font-weight: 800; background: linear-gradient(135deg, #00e5a0, #7b5ea7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 20px; }
+    p { color: #999; font-size: 1.1rem; max-width: 500px; margin: 0 auto 32px; line-height: 1.6; }
+    a { display: inline-block; background: #00e5a0; color: #000; padding: 14px 32px; border-radius: 8px; font-weight: 700; text-decoration: none; transition: transform 0.2s; }
+    a:hover { transform: scale(1.05); }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Selamat Datang! 🚀</h1>
+    <p>Landing page ini di-deploy langsung ke Netlify menggunakan Netlify Deploy API.</p>
+    <a href="#">Mulai Sekarang →</a>
+  </div>
+</body>
+</html>`
+  };
+  document.getElementById('htmlCode').value = templates[type];
+  log('info', '↳ Template "' + type + '" dimuat ke editor.');
+}
+
+function clearEditor() {
+  document.getElementById('htmlCode').value = '';
+}
+
+// ─── Log Helpers ────────────────────────────────────────────────
+function log(type, msg) {
+  const el = document.getElementById('log');
+  const line = document.createElement('span');
+  line.className = 'log-line log-' + type;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.appendChild(document.createElement('br'));
+  el.scrollTop = el.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('log').innerHTML = '<span class="log-info">// Log cleared.</span>';
+}
+
+// ─── Validasi ───────────────────────────────────────────────────
+function validate() {
+  const key = document.getElementById('apiKey').value.trim();
+  const siteName = document.getElementById('siteName').value.trim();
+  const htmlCode = activeTab === 'editor'
+    ? document.getElementById('htmlCode').value.trim()
+    : uploadedHtml;
+
+  if (!key) { log('err', '✗ API Token wajib diisi!'); return null; }
+  if (!siteName) { log('err', '✗ Nama site wajib diisi!'); return null; }
+  if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/.test(siteName)) {
+    log('err', '✗ Nama site tidak valid. Gunakan huruf kecil, angka, dan tanda strip.');
+    return null;
+  }
+  if (!htmlCode) { log('err', '✗ HTML kosong! Tulis atau upload file HTML terlebih dahulu.'); return null; }
+
+  return { key, siteName, htmlCode };
+}
+
+// ─── Main Deploy ────────────────────────────────────────────────
+async function startDeploy() {
+  const params = validate();
+  if (!params) return;
+
+  const btn = document.getElementById('deployBtn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btnText');
+  const resultBox = document.getElementById('resultBox');
+  const errorBox = document.getElementById('errorBox');
+
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnText.textContent = 'Memproses...';
+  resultBox.style.display = 'none';
+  errorBox.style.display = 'none';
+
+  const { key, siteName, htmlCode } = params;
+
+  try {
+    // Step 1: Cek atau buat site
+    log('info', '');
+    log('info', '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    log('info', '→ [1/4] Mengecek token & mencari site...');
+
+    // Cari site yang sudah ada
+    let siteId = null;
+    let siteUrl = null;
+
+    const listRes = await netlifyFetch(key, 'GET', '/sites?per_page=100');
+    if (!listRes.ok) {
+      const errData = await listRes.json().catch(() => ({}));
+      if (listRes.status === 401) throw new Error('Token tidak valid atau kedaluwarsa. Cek kembali API token Anda.');
+      throw new Error(`Gagal mengambil daftar site: ${listRes.status} – ${errData.message || 'Unknown error'}`);
+    }
+    const sites = await listRes.json();
+
+    const existing = sites.find(s => s.name === siteName);
+    if (existing) {
+      siteId = existing.id;
+      siteUrl = existing.ssl_url || existing.url;
+      log('ok', `✓ Site ditemukan: ${siteName} (${siteId.slice(0,8)}...)`);
+    } else {
+      // Step 2: Buat site baru
+      log('info', `→ [2/4] Membuat site baru: ${siteName}...`);
+      const createRes = await netlifyFetch(key, 'POST', '/sites', { name: siteName });
+      if (!createRes.ok) {
+        const errData = await createRes.json().catch(() => ({}));
+        if (createRes.status === 422) throw new Error(`Nama site "${siteName}" sudah dipakai atau tidak valid. Coba nama lain.`);
+        throw new Error(`Gagal membuat site: ${createRes.status} – ${errData.message || 'Unknown error'}`);
+      }
+      const newSite = await createRes.json();
+      siteId = newSite.id;
+      siteUrl = newSite.ssl_url || newSite.url || `https://${siteName}.netlify.app`;
+      log('ok', `✓ Site baru dibuat: ${siteName}`);
+    }
+
+    // Step 3: Buat ZIP deploy
+    log('info', '→ [3/4] Mengemas HTML ke ZIP...');
+    const zipBlob = await makeZip('index.html', htmlCode);
+    log('ok', `✓ ZIP siap (${(zipBlob.size / 1024).toFixed(1)} KB)`);
+
+    // Step 4: Deploy
+    log('info', '→ [4/4] Mengunggah ke Netlify...');
+    btnText.textContent = 'Uploading...';
+
+    const deployRes = await fetch(
+      `https://api.netlify.com/api/v1/sites/${siteId}/deploys`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/zip',
+        },
+        body: zipBlob,
+      }
+    );
+
+    if (!deployRes.ok) {
+      const errData = await deployRes.json().catch(() => ({}));
+      throw new Error(`Deploy gagal: ${deployRes.status} – ${errData.message || JSON.stringify(errData)}`);
+    }
+
+    const deploy = await deployRes.json();
+    const finalUrl = deploy.ssl_url || deploy.url || siteUrl;
+
+    log('ok', `✓ Deploy berhasil!`);
+    log('ok', `✓ Status: ${deploy.state || 'ready'}`);
+    log('ok', `✓ Deploy ID: ${deploy.id}`);
+    log('info', '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    log('ok', `🎉 URL: ${finalUrl}`);
+    log('info', '');
+
+    // Tampilkan result
+    resultBox.style.display = 'block';
+    document.getElementById('deployUrl').innerHTML =
+      `<a href="${finalUrl}" target="_blank" style="color:var(--accent);text-decoration:none">${finalUrl} ↗</a>`;
+    document.getElementById('deployInfo').innerHTML =
+      `<div class="info-pill">ID: <span>${deploy.id.slice(0,12)}...</span></div>
+       <div class="info-pill">Status: <span>${deploy.state || 'ready'}</span></div>
+       <div class="info-pill">Site: <span>${siteName}</span></div>`;
+
+    window._deployUrl = finalUrl;
+
+  } catch (err) {
+    log('err', '✗ Error: ' + err.message);
+    log('info', '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    errorBox.style.display = 'block';
+    errorBox.textContent = '✗ ' + err.message;
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnText.textContent = '🚀 Deploy ke Netlify';
+  }
+}
+
+// ─── Netlify API Helper ─────────────────────────────────────────
+async function netlifyFetch(token, method, path, body) {
+  const opts = {
+    method,
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  };
+  if (body) opts.body = JSON.stringify(body);
+  return fetch(`https://api.netlify.com/api/v1${path}`, opts);
+}
+
+// ─── ZIP Builder (pure JS, no lib) ─────────────────────────────
+async function makeZip(filename, content) {
+  const enc = new TextEncoder();
+  const fileData = enc.encode(content);
+  const fname = enc.encode(filename);
+
+  // CRC-32
+  function crc32(buf) {
+    let crc = 0xFFFFFFFF;
+    const table = crc32.table || (crc32.table = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let j = 0; j < 8; j++) c = (c & 1) ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        t[i] = c;
+      }
+      return t;
+    })());
+    for (let i = 0; i < buf.length; i++) crc = table[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function u16(n) { return [n & 0xFF, (n >> 8) & 0xFF]; }
+  function u32(n) { return [n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xFF, (n >> 24) & 0xFF]; }
+
+  const crc = crc32(fileData);
+  const size = fileData.length;
+  const fnLen = fname.length;
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1));
+  const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+
+  // Local file header
+  const lfh = [
+    0x50, 0x4B, 0x03, 0x04, // sig
+    0x14, 0x00,             // version 2.0
+    0x00, 0x00,             // flags
+    0x00, 0x00,             // no compress
+    ...u16(dosTime), ...u16(dosDate),
+    ...u32(crc),
+    ...u32(size), ...u32(size),
+    ...u16(fnLen), 0x00, 0x00, // extra len
+    ...fname,
+  ];
+
+  // Central dir
+  const cd = [
+    0x50, 0x4B, 0x01, 0x02,
+    0x14, 0x00, 0x14, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    ...u16(dosTime), ...u16(dosDate),
+    ...u32(crc),
+    ...u32(size), ...u32(size),
+    ...u16(fnLen), 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    ...fname,
+  ];
+
+  const lfhOffset = 0;
+  const cdOffset = lfh.length + size;
+  const cdSize = cd.length;
+
+  // EOCD
+  const eocd = [
+    0x50, 0x4B, 0x05, 0x06,
+    0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x01, 0x00,
+    ...u32(cdSize),
+    ...u32(cdOffset),
+    0x00, 0x00,
+  ];
+
+  const all = new Uint8Array([...lfh, ...fileData, ...cd, ...eocd]);
+  return new Blob([all], { type: 'application/zip' });
+}
+
+// ─── Copy URL ───────────────────────────────────────────────────
+function copyUrl() {
+  if (window._deployUrl) {
+    navigator.clipboard.writeText(window._deployUrl).then(() => {
+      const btn = document.querySelector('.copy-url');
+      btn.textContent = '✓ Tersalin!';
+      setTimeout(() => btn.textContent = '📋 Copy URL', 2000);
+    });
+  }
+}
+</script>
+</body>
+</html>
